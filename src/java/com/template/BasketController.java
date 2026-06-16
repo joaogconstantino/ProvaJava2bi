@@ -3,26 +3,26 @@ package com.template;
 import javafx.collections.FXCollections;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
-import javafx.scene.control.Button;
-import javafx.scene.control.TextField;
-import javafx.scene.control.TableView;
-import javafx.scene.control.TableColumn;
+import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.paint.Color;
 import java.util.ArrayList;
 
-public class BasketController
-{
+public class BasketController {
+
     @FXML private Button btnAdicionar;
     @FXML private Button btnEditar;
     @FXML private Button btnExcluir;
     @FXML private Button btnLimpar;
-    
-    @FXML private TextField txtId;
+
     @FXML private TextField txtNome;
-    @FXML private TextField txtPosicao;
+    @FXML private ComboBox<String> cmbPosicao;
     @FXML private TextField txtPontosPorJogo;
     @FXML private TextField txtTime;
-    
+
+    @FXML private Label lblStatus;
+    @FXML private Label lblContador;
+
     @FXML private TableView<BasketDTO> tblBasket;
     @FXML private TableColumn<BasketDTO, Integer> colId;
     @FXML private TableColumn<BasketDTO, String> colNome;
@@ -30,116 +30,141 @@ public class BasketController
     @FXML private TableColumn<BasketDTO, Double> colPontos;
     @FXML private TableColumn<BasketDTO, String> colTime;
 
+    // Guarda temporariamente o id selecionado já que tiramos o campo visual dele
+    private int idSelecionado = -1;
+
     @FXML
-    private void initialize()
-    {
-        // Vincula as colunas do TableView com os atributos do BasketDTO
+    private void initialize() {
+        // Configura as opções permitidas na NBA dentro do ComboBox
+        cmbPosicao.setItems(FXCollections.observableArrayList(
+                "Armador (PG)", "Ala-Armador (SG)", "Ala (SF)", "Ala-Pivô (PF)", "Pivô (C)"
+        ));
+
+        // Vincula as tabelas
         colId.setCellValueFactory(new PropertyValueFactory<>("id"));
         colNome.setCellValueFactory(new PropertyValueFactory<>("nome"));
         colPosicao.setCellValueFactory(new PropertyValueFactory<>("posicao"));
         colPontos.setCellValueFactory(new PropertyValueFactory<>("pontosPorJogo"));
         colTime.setCellValueFactory(new PropertyValueFactory<>("time"));
-        
+
         carregarJogadores();
 
-        // Listener: preenche o formulário ao clicar em uma linha da tabela
+        // Monitora cliques na tabela para habilitar/desabilitar botões e carregar os dados
         tblBasket.getSelectionModel().selectedItemProperty().addListener((observable, oldValue, newValue) -> {
             if (newValue != null) {
-                carregarCampos();
+                carregarCampos(newValue);
+                btnEditar.setDisable(false);
+                btnExcluir.setDisable(false);
+                btnAdicionar.setDisable(true); // Bloqueia criar um novo enquanto edita
             }
         });
 
-        System.out.println("FXML de Basquete carregado com sucesso!");
+        definirMensagemStatus("Sistema carregado. Pronto para gerenciamento.", Color.web("#2C3E50"));
+    }
+
+    private void carregarJogadores() {
+        BasketDAO objBasketDAO = new BasketDAO();
+        ArrayList<BasketDTO> listaJogadores = objBasketDAO.listarJogadores();
+        tblBasket.setItems(FXCollections.observableArrayList(listaJogadores));
+        lblContador.setText("Jogadores: " + listaJogadores.size());
+    }
+
+    private void carregarCampos(BasketDTO selecionado) {
+        idSelecionado = selecionado.getId();
+        txtNome.setText(selecionado.getNome());
+        cmbPosicao.setValue(selecionado.getPosicao());
+        txtPontosPorJogo.setText(String.valueOf(selecionado.getPontosPorJogo()));
+        txtTime.setText(selecionado.getTime());
+        definirMensagemStatus("Jogador ID " + idSelecionado + " selecionado.", Color.web("#2980b9"));
     }
 
     @FXML
-    private void carregarJogadores(){
-       BasketDAO objBasketDAO = new BasketDAO();
-       ArrayList<BasketDTO> listaJogadores = objBasketDAO.listarJogadores();
-       tblBasket.setItems(FXCollections.observableArrayList(listaJogadores));
-    }
+    private void handleAdicionar(ActionEvent event) {
+        if (!validarFormulario()) return;
 
-    private void carregarCampos(){
-        BasketDTO objBasketDTO = tblBasket.getSelectionModel().getSelectedItem();
+        try {
+            BasketDTO objBasketDTO = new BasketDTO();
+            objBasketDTO.setNome(txtNome.getText().trim());
+            objBasketDTO.setPosicao(cmbPosicao.getValue());
+            objBasketDTO.setPontosPorJogo(Double.parseDouble(txtPontosPorJogo.getText().trim()));
+            objBasketDTO.setTime(txtTime.getText().trim());
 
-        if(objBasketDTO != null)
-        {
-            txtId.setText(String.valueOf(objBasketDTO.getId()));
-            txtNome.setText(objBasketDTO.getNome());
-            txtPosicao.setText(objBasketDTO.getPosicao());
-            txtPontosPorJogo.setText(String.valueOf(objBasketDTO.getPontosPorJogo()));
-            txtTime.setText(objBasketDTO.getTime());
+            BasketDAO objBasketDAO = new BasketDAO();
+            objBasketDAO.cadastrarJogador(objBasketDTO);
+
+            carregarJogadores();
+            handleLimpar(event);
+            definirMensagemStatus("Sucesso: Novo atleta draftado com sucesso!", Color.web("#27ae60"));
+        } catch (NumberFormatException e) {
+            definirMensagemStatus("Erro: O campo Pontos deve ser um valor numérico válido (ex: 24.5).", Color.web("#c0392b"));
         }
     }
 
     @FXML
-    private void handleAdicionar(ActionEvent event)
-    {
-        String nome = txtNome.getText();
-        String posicao = txtPosicao.getText();
-        double pontos = Double.parseDouble(txtPontosPorJogo.getText());
-        String time = txtTime.getText();
+    private void handleEditar(ActionEvent event) {
+        if (idSelecionado == -1) return;
+        if (!validarFormulario()) return;
 
-        BasketDTO objBasketDTO = new BasketDTO();
-        objBasketDTO.setNome(nome);
-        objBasketDTO.setPosicao(posicao);
-        objBasketDTO.setPontosPorJogo(pontos);
-        objBasketDTO.setTime(time);
+        try {
+            BasketDTO objBasketDTO = new BasketDTO();
+            objBasketDTO.setId(idSelecionado);
+            objBasketDTO.setNome(txtNome.getText().trim());
+            objBasketDTO.setPosicao(cmbPosicao.getValue());
+            objBasketDTO.setPontosPorJogo(Double.parseDouble(txtPontosPorJogo.getText().trim()));
+            objBasketDTO.setTime(txtTime.getText().trim());
 
-        BasketDAO objBasketDAO = new BasketDAO();
-        objBasketDAO.cadastrarJogador(objBasketDTO);
+            BasketDAO objBasketDAO = new BasketDAO();
+            objBasketDAO.editarJogador(objBasketDTO);
 
-        carregarJogadores();
-        handleLimpar(event);
+            carregarJogadores();
+            handleLimpar(event);
+            definirMensagemStatus("Sucesso: Informações do atleta atualizadas!", Color.web("#27ae60"));
+        } catch (NumberFormatException e) {
+            definirMensagemStatus("Erro: Pontuação inválida.", Color.web("#c0392b"));
+        }
     }
 
     @FXML
-    private void handleEditar(ActionEvent event)
-    {
-        if (txtId.getText().isEmpty()) return; // Proteção caso nenhum ID esteja carregado
-
-        int id = Integer.parseInt(txtId.getText());
-        String nome = txtNome.getText();
-        String posicao = txtPosicao.getText();
-        double pontos = Double.parseDouble(txtPontosPorJogo.getText());
-        String time = txtTime.getText();
-
-        BasketDTO objBasketDTO = new BasketDTO();
-        objBasketDTO.setId(id);
-        objBasketDTO.setNome(nome);
-        objBasketDTO.setPosicao(posicao);
-        objBasketDTO.setPontosPorJogo(pontos);
-        objBasketDTO.setTime(time);
+    private void handleExcluir(ActionEvent event) {
+        if (idSelecionado == -1) return;
 
         BasketDAO objBasketDAO = new BasketDAO();
-        objBasketDAO.editarJogador(objBasketDTO);
+        objBasketDAO.removerJogador(idSelecionado);
 
         carregarJogadores();
         handleLimpar(event);
+        definirMensagemStatus("Sucesso: Atleta dispensado da franquia.", Color.web("#27ae60"));
     }
 
     @FXML
-    private void handleLimpar(ActionEvent event)
-    {
-        txtId.setText("");
+    private void handleLimpar(ActionEvent event) {
+        idSelecionado = -1;
         txtNome.setText("");
-        txtPosicao.setText("");
+        cmbPosicao.setValue(null);
         txtPontosPorJogo.setText("");
         txtTime.setText("");
+
         tblBasket.getSelectionModel().clearSelection();
+        btnEditar.setDisable(true);
+        btnExcluir.setDisable(true);
+        btnAdicionar.setDisable(false);
+        definirMensagemStatus("Formulário limpo.", Color.web("#7f8c8d"));
     }
 
-    @FXML
-    private void handleExcluir(ActionEvent event)
-    {
-        if (txtId.getText().isEmpty()) return;
+    private boolean validarFormulario() {
+        if (txtNome.getText().trim().isEmpty() ||
+                cmbPosicao.getValue() == null ||
+                txtPontosPorJogo.getText().trim().isEmpty() ||
+                txtTime.getText().trim().isEmpty()) {
 
-        int id = Integer.parseInt(txtId.getText());
+            definirMensagemStatus("Erro: Todos os campos marcados com * são obrigatórios!", Color.web("#c0392b"));
+            return false;
+        }
+        return true;
+    }
 
-        BasketDAO objBasketDAO = new BasketDAO();
-        objBasketDAO.removerJogador(id);
-
-        carregarJogadores();
-        handleLimpar(event);
+    private void definirMensagemStatus(String texto, Color cor) {
+        lblStatus.setText(texto);
+        lblStatus.setTextFill(cor);
     }
 }
