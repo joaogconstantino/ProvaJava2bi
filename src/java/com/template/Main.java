@@ -10,10 +10,11 @@ public class Main extends Application
     @Override
     public void start(Stage stage) throws Exception
     {
+        // Certifique-se de que o nome do arquivo FXML condiz com este:
         FXMLLoader loader = new FXMLLoader(Main.class.getResource("main.fxml"));
-        Scene scene = new Scene(loader.load(),600,450);
+        Scene scene = new Scene(loader.load(), 700, 650);
 
-        stage.setTitle("Cadastro de Streamer");
+        stage.setTitle("Gerenciamento de Jogadores (Basket)");
         stage.setScene(scene);
         stage.show();
     }

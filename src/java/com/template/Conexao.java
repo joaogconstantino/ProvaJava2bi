@@ -4,7 +4,7 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 
 public class Conexao {
-    static String conexao = "jdbc:postgresql://localhost:5432/Streamers";
+    static String conexao = "jdbc:postgresql://localhost:5432/BasketDB";
     static String usuario = "postgres";
     static String senha = "postgres";
 

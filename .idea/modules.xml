@@ -2,7 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/CRUDStreamers.iml" filepath="$PROJECT_DIR$/CRUDStreamers.iml" />
+      <module fileurl="file://$PROJECT_DIR$/CRUD_Basket.iml" filepath="$PROJECT_DIR$/CRUD_Basket.iml" />
     </modules>
   </component>
 </project>
